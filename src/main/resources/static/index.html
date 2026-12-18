@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Code Assistant</title>
+    <style>
+        :root {
+            --bg: #0e121b; --surface: #151b28; --raised: #1c2333; --line: #263046;
+            --text: #e8ecf4; --muted: #8a95ab; --accent: #6ea8ff; --me: #3a66d4;
+            --code: #0a0d14; --error: #ff8b85; --ok: #5fd3a0;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; margin: 0; }
+        body {
+            background: radial-gradient(1200px 500px at 50% -10%, #17203a 0%, var(--bg) 60%);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex; justify-content: center;
+        }
+        .app { width: 100%; max-width: 860px; height: 100%; display: flex; flex-direction: column; }
+
+        header { display: flex; align-items: center; gap: 12px; padding: 16px 20px; }
+        .logo {
+            width: 40px; height: 40px; border-radius: 12px; background: var(--raised);
+            border: 1px solid var(--line); display: grid; place-items: center;
+            color: var(--accent); font: 700 15px Consolas, monospace;
+        }
+        .title { flex: 1; }
+        .title h1 { margin: 0; font-size: 17px; font-weight: 650; }
+        .title p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+        .ghost {
+            background: transparent; color: var(--muted); border: 1px solid var(--line);
+            border-radius: 9px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer;
+        }
+        .ghost:hover { color: var(--text); border-color: var(--muted); }
+
+        #messages { flex: 1; overflow-y: auto; padding: 8px 20px 20px; display: flex; flex-direction: column; gap: 18px; scroll-behavior: smooth; }
+
+        .empty { margin: auto; text-align: center; max-width: 520px; }
+        .empty h2 { font-size: 26px; font-weight: 650; margin: 0 0 8px; }
+        .empty p { color: var(--muted); margin: 0 0 22px; font-size: 15px; }
+        .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+        .chip {
+            background: var(--surface); color: var(--text); border: 1px solid var(--line);
+            border-radius: 999px; padding: 9px 15px; font: inherit; font-size: 13.5px; cursor: pointer;
+        }
+        .chip:hover { border-color: var(--accent); }
+
+        .row { display: flex; gap: 10px; align-items: flex-start; }
+        .row.user { justify-content: flex-end; }
+        .avatar {
+            flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--raised);
+            border: 1px solid var(--line); color: var(--accent); display: grid; place-items: center;
+            font: 700 12px Consolas, monospace; margin-top: 2px;
+        }
+        .msg { max-width: 82%; line-height: 1.65; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .user .msg { background: var(--me); color: #fff; padding: 10px 15px; border-radius: 16px 16px 4px 16px; }
+        .bot .msg { padding: 4px 0; min-width: 0; }
+        .error .msg { color: var(--error); border: 1px solid var(--error); border-radius: 12px; padding: 10px 14px; }
+        .msg code.inline { background: var(--raised); border-radius: 5px; padding: 1px 6px; font: 13.5px Consolas, monospace; }
+
+        .block { margin: 10px 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--code); white-space: normal; }
+        .block-head { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: var(--raised); font-size: 12.5px; color: var(--muted); }
+        .copy { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; }
+        .copy:hover { color: var(--text); }
+        .block pre { margin: 0; padding: 14px; overflow-x: auto; }
+        .block code { font: 13.5px/1.6 Consolas, "Cascadia Code", monospace; white-space: pre; color: #d6e2ff; }
+
+        .typing { display: flex; gap: 5px; padding: 12px 0; }
+        .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: bounce 1s infinite; }
+        .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+        @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+        form { padding: 0 20px 20px; }
+        .box { display: flex; align-items: flex-end; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px 8px 8px 16px; }
+        .box:focus-within { border-color: var(--accent); }
+        textarea { flex: 1; resize: none; background: transparent; color: var(--text); border: 0; outline: 0; font: inherit; font-size: 15px; padding: 8px 0; max-height: 150px; }
+        #send { width: 40px; height: 40px; border: 0; border-radius: 11px; background: var(--accent); color: #0b1220; cursor: pointer; display: grid; place-items: center; }
+        #send:disabled { opacity: .4; cursor: not-allowed; }
+        .hint { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+        button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { .typing i { animation: none; opacity: .7; } #messages { scroll-behavior: auto; } }
+        @media (max-width: 600px) { .msg { max-width: 92%; } .empty h2 { font-size: 22px; } }
+    </style>
+</head>
+<body>
+<div class="app">
+    <header>
+        <div class="logo">&lt;/&gt;</div>
+        <div class="title">
+            <h1>Code Assistant</h1>
+            <p><span class="dot"></span>CodeLlama on Ollama, running on your machine</p>
+        </div>
+        <button class="ghost" id="clear" type="button">Clear chat</button>
+    </header>
+
+    <div id="messages"></div>
+
+    <form id="form">
+        <div class="box">
+            <textarea id="input" rows="1" placeholder="Ask a coding question" autofocus></textarea>
+            <button id="send" type="submit" aria-label="Send">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+        </div>
+        <div class="hint">Enter to send, Shift+Enter for a new line</div>
+    </form>
+</div>
+
+<script>
+    const API_URL = "/chat";
+    const box = document.getElementById("messages");
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const sendBtn = document.getElementById("send");
+
+    const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    function inline(t) {
+        return esc(t)
+            .replace(/`([^`\n]+)`/g, '<code class="inline">$1</code>')
+            .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    }
+    function codeBlock(p) {
+        const m = p.match(/^([\w+#-]*)\n/);
+        const lang = m ? m[1] : "";
+        const code = (m ? p.slice(m[0].length) : p).replace(/\n$/, "");
+        return '<div class="block"><div class="block-head"><span>' + (lang || "code") +
+            '</span><button type="button" class="copy">Copy</button></div><pre><code>' + esc(code) + "</code></pre></div>";
+    }
+    const render = text => text.split("```").map((p, i) => i % 2 ? codeBlock(p) : inline(p)).join("");
+
+    function showEmpty() {
+        box.innerHTML = '<div class="empty" id="empty"><h2>What are we building?</h2>' +
+            "<p>Ask for code, an explanation, or a bug fix.</p><div class='chips'>" +
+            ["Write a Java hello world program", "Explain what a REST controller does",
+                "Reverse a string in Java", "What is a Spring Boot bean?"]
+                .map(s => '<button type="button" class="chip">' + s + "</button>").join("") + "</div></div>";
+    }
+
+    function addRow(kind, html, isText) {
+        document.getElementById("empty")?.remove();
+        const row = document.createElement("div");
+        row.className = "row " + kind;
+        row.innerHTML = (kind === "user" ? "" : '<div class="avatar">AI</div>') + '<div class="msg"></div>';
+        const msg = row.querySelector(".msg");
+        if (isText) msg.textContent = html; else msg.innerHTML = html;
+        box.appendChild(row);
+        box.scrollTop = box.scrollHeight;
+        return row;
+    }
+
+    async function ask(q) {
+        addRow("user", q, true);
+        const row = addRow("bot", '<div class="typing"><i></i><i></i><i></i></div>');
+        const msg = row.querySelector(".msg");
+        sendBtn.disabled = true;
+        try {
+            const res = await fetch(API_URL + "?q=" + encodeURIComponent(q));
+            if (!res.ok) throw new Error("Server returned " + res.status + ". Check the Spring Boot console.");
+            msg.innerHTML = render(await res.text());
+        } catch (err) {
+            row.className = "row error";
+            msg.textContent = /Failed to fetch/.test(err.message)
+                ? "Cannot reach the app. Make sure Spring Boot is running on port 8080." : err.message;
+        } finally {
+            sendBtn.disabled = false;
+            input.focus();
+            box.scrollTop = box.scrollHeight;
+        }
+    }
+
+    form.addEventListener("submit", e => {
+        e.preventDefault();
+        const q = input.value.trim();
+        if (!q || sendBtn.disabled) return;
+        input.value = ""; input.style.height = "auto";
+        ask(q);
+    });
+    input.addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+    });
+    input.addEventListener("input", () => {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 150) + "px";
+    });
+    document.getElementById("clear").addEventListener("click", showEmpty);
+
+    box.addEventListener("click", e => {
+        if (e.target.classList.contains("chip")) { ask(e.target.textContent); return; }
+        if (e.target.classList.contains("copy")) {
+            const code = e.target.closest(".block").querySelector("code").textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                e.target.textContent = "Copied";
+                setTimeout(() => (e.target.textContent = "Copy"), 1500);
+            });
+        }
+    });
+
+    showEmpty();
+</script>
+</body>
+</html>
